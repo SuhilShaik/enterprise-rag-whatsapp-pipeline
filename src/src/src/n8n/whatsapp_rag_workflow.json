@@ -1,0 +1,68 @@
+{
+  "name": "Enterprise WhatsApp RAG Support Workflow",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "WhatsApp Incoming Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-rag-inbound",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Query FastAPI RAG Service",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RAG_API_URL || 'http://localhost:8000/query' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.body.message || $json.body.text, sender_id: $json.body.from || 'whatsapp_user', top_k: 4 }) }}"
+      }
+    },
+    {
+      "id": "3",
+      "name": "Respond to WhatsApp Gateway",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [800, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.answer, latency_ms: $json.latency_ms, sources: $json.citations }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "WhatsApp Incoming Webhook": {
+      "main": [
+        [
+          {
+            "node": "Query FastAPI RAG Service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query FastAPI RAG Service": {
+      "main": [
+        [
+          {
+            "node": "Respond to WhatsApp Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}
